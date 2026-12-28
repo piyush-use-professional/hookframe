@@ -7,7 +7,7 @@ Hookframe builds a vertical promo reel in six steps.
 3. **Body narration.** Write the middle as short lines, then run `hookframe speak`. This covers the product demo after the generator's clip limit.
 4. **Product B-roll.** Capture the app or site as a screen recording, or as tall screenshots that Hookframe can pan with a slow Ken Burns move.
 5. **Music.** Optionally run `hookframe music` and duck the bed under the voice during assembly.
-6. **Assemble.** `hookframe assemble --config reel.yaml` renders a constant 30fps 1080x1920 MP4. Captions stay above the bottom third so platform UI does not cover them.
+6. **Assemble.** `hookframe assemble --config reel.yaml` renders a constant 30fps 1080x1920 MP4. Captions stay above the bottom third so platform UI does not cover them. The temporary `_hookframe_work` folder next to the output file is removed after a successful render; pass `--keep-work` to keep it for debugging.
 
 ## Recipe shape
 
