@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,10 +20,60 @@ from hookframe.ffmpeg_util import duration_seconds, extract_audio, find_ffmpeg, 
 
 def load_recipe(path: Path) -> dict:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or "segments" not in data:
+    if not isinstance(data, dict) or not isinstance(data.get("segments"), list):
         raise ValueError("Recipe must be a mapping with a segments list.")
+    for number, segment in enumerate(data["segments"], start=1):
+        _validate_segment(segment, path.parent, number)
     data["_root"] = path.parent
     return data
+
+
+def _validate_segment_file(root: Path, value: object, number: int, field: str) -> None:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"Segment {number} field '{field}' must be a file path.")
+    path = root / value
+    if not path.is_file():
+        raise ValueError(f"Segment {number} field '{field}' must be an existing file: {value}")
+
+
+def _validate_segment(segment: object, root: Path, number: int) -> None:
+    if not isinstance(segment, dict):
+        raise ValueError(f"Segment {number} must be a mapping.")
+
+    kind = segment.get("type", "aroll")
+    if kind not in ("aroll", "broll", "screens"):
+        raise ValueError(f"Segment {number} field 'type' has unknown value: {kind!r}.")
+
+    for field in ("start", "end", "duration"):
+        if field not in segment:
+            continue
+        try:
+            value = float(segment[field])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"Segment {number} field '{field}' must be a number.") from exc
+        if not math.isfinite(value):
+            raise ValueError(f"Segment {number} field '{field}' must be finite.")
+        if field == "duration" and value <= 0:
+            raise ValueError(f"Segment {number} field 'duration' must be positive.")
+    if "end" in segment and float(segment["end"]) < float(segment.get("start", 0)):
+        raise ValueError(f"Segment {number} field 'end' must not be before 'start'.")
+
+    for field in ("video", "audio", "words"):
+        value = segment.get(field)
+        if value is not None:
+            _validate_segment_file(root, value, number, field)
+
+    if kind in ("aroll", "broll") and not segment.get("video"):
+        raise ValueError(f"Segment {number} field 'video' is required for {kind} segments.")
+    if not segment.get("audio") and not segment.get("video"):
+        raise ValueError(f"Segment {number} needs an 'audio' file or a 'video' with sound.")
+
+    if kind == "screens":
+        images = segment.get("images")
+        if not isinstance(images, list) or not images:
+            raise ValueError(f"Segment {number} field 'images' must be a non-empty list.")
+        for image_number, image in enumerate(images, start=1):
+            _validate_segment_file(root, image, number, f"images[{image_number}]")
 
 
 def _resolve(root: Path, value: str | None) -> Path | None:

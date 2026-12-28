@@ -7,7 +7,7 @@ import pytest
 import yaml
 from PIL import Image
 
-from hookframe.assemble import assemble
+from hookframe.assemble import assemble, load_recipe
 from hookframe.captions import load_words
 from hookframe.ffmpeg_util import probe
 from hookframe.music import generate_bed
@@ -45,6 +45,66 @@ def test_sample_recipe_files_exist():
     for segment in recipe["segments"]:
         for key in ("video", "audio", "words"):
             assert (recipe_path.parent / segment[key]).exists()
+
+
+def test_load_recipe_rejects_missing_segment_file(tmp_path):
+    recipe_path = tmp_path / "reel.yaml"
+    recipe_path.write_text(
+        yaml.safe_dump({"segments": [{"type": "aroll", "video": "missing.mp4"}]}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match=r"Segment 1.*video.*missing\.mp4"):
+        load_recipe(recipe_path)
+
+
+def test_assemble_validates_all_segments_before_rendering(tmp_path, monkeypatch):
+    (tmp_path / "clip.mp4").touch()
+    recipe_path = tmp_path / "reel.yaml"
+    recipe_path.write_text(
+        yaml.safe_dump(
+            {
+                "segments": [
+                    {"type": "aroll", "video": "clip.mp4"},
+                    {"type": "unknown"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "reel.mp4"
+
+    monkeypatch.setattr(
+        "hookframe.assemble._segment_audio",
+        lambda *args: pytest.fail("render work started before recipe validation"),
+    )
+    with pytest.raises(ValueError, match=r"Segment 2.*type.*unknown"):
+        assemble(recipe_path, output)
+
+    assert not output.parent.exists()
+
+
+@pytest.mark.parametrize(
+    ("fields", "bad_field"),
+    [
+        ({"start": 3, "end": 2}, "end"),
+        ({"start": "later"}, "start"),
+        ({"end": float("nan")}, "end"),
+        ({"duration": 0}, "duration"),
+        ({"type": "screens", "images": ["missing.png"]}, "images"),
+        ({"words": "missing.json"}, "words"),
+    ],
+)
+def test_load_recipe_names_the_invalid_field(tmp_path, fields, bad_field):
+    (tmp_path / "clip.mp4").touch()
+    recipe_path = tmp_path / "reel.yaml"
+    recipe_path.write_text(
+        yaml.safe_dump({"segments": [{"video": "clip.mp4", **fields}]}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match=rf"Segment 1.*{bad_field}"):
+        load_recipe(recipe_path)
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")

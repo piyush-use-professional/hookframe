@@ -40,6 +40,11 @@ Segment types:
 - `broll` — screen recording
 - `screens` — one or more tall UI captures, split evenly across the segment audio
 
+Hookframe checks every segment before it starts rendering. File paths are relative
+to the recipe unless absolute. Errors identify the segment (starting at 1) and the
+field to correct. Use finite numbers for timings, a positive `duration`, and an
+`end` no earlier than `start`.
+
 If `audio` is omitted, Hookframe pulls sound from the segment video.
 
 A segment can also set `words` to a JSON file of caption timings, as a list of `{"word", "start", "end"}` entries measured from the start of that segment's audio. Without `words`, Hookframe transcribes the audio with faster-whisper.
