@@ -1,3 +1,5 @@
+[![CI](https://github.com/piyush-use-professional/hookframe/actions/workflows/ci.yml/badge.svg)](https://github.com/piyush-use-professional/hookframe/actions/workflows/ci.yml)
+
 # Hookframe
 
 Hookframe turns a short talking-head clip into a vertical promo reel: hook, product proof, and a closing call to action.
