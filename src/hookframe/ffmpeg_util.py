@@ -34,7 +34,12 @@ def find_ffprobe() -> str:
 
 
 def run(args: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, check=check, capture_output=True, text=True)
+    result = subprocess.run(args, capture_output=True, text=True)
+    if check and result.returncode:
+        message = f"{Path(args[0]).name} exited with code {result.returncode}"
+        tail = "\n".join(result.stderr.rstrip().splitlines()[-10:])
+        raise RuntimeError(f"{message}: {tail}" if tail else message)
+    return result
 
 
 def probe(path: Path) -> dict:
