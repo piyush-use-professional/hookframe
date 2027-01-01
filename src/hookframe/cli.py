@@ -74,7 +74,7 @@ def cmd_music(args: argparse.Namespace) -> int:
 
 
 def cmd_assemble(args: argparse.Namespace) -> int:
-    out = assemble(Path(args.config), Path(args.out) if args.out else None)
+    out = assemble(Path(args.config), Path(args.out) if args.out else None, keep_work=args.keep_work)
     print(out)
     return 0
 
@@ -121,6 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     assemble_p = sub.add_parser("assemble", help="Render a reel from a YAML recipe")
     assemble_p.add_argument("--config", required=True)
     assemble_p.add_argument("--out")
+    assemble_p.add_argument("--keep-work", action="store_true", help="Keep the temporary _hookframe_work folder")
     assemble_p.set_defaults(func=cmd_assemble)
     return parser
 

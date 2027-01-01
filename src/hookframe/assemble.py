@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -118,7 +119,7 @@ def _segment_frames(segment: dict, root: Path, duration: float, width: int, heig
     raise ValueError(f"Unknown segment type: {kind}")
 
 
-def assemble(recipe_path: Path, output: Path | None = None) -> Path:
+def assemble(recipe_path: Path, output: Path | None = None, *, keep_work: bool = False) -> Path:
     recipe = load_recipe(recipe_path)
     root: Path = recipe["_root"]
     width = int(recipe.get("width", 1080))
@@ -235,4 +236,6 @@ def assemble(recipe_path: Path, output: Path | None = None) -> Path:
     proc.stdin.close()
     if proc.wait() != 0:
         raise RuntimeError("ffmpeg failed while writing the reel")
+    if not keep_work:
+        shutil.rmtree(work, ignore_errors=True)
     return out
