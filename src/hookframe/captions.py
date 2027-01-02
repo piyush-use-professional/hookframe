@@ -50,7 +50,15 @@ def group_phrases(words: list[dict], max_words: int = 3) -> list[dict]:
     return phrases
 
 
-def transcribe_words(audio_path: Path, model_size: str = "small") -> list[dict]:
+_WHISPER_MODELS: dict[tuple[str, str, str], object] = {}
+
+
+def clear_whisper_cache() -> None:
+    """Drop cached Whisper models. Tests use this between cases."""
+    _WHISPER_MODELS.clear()
+
+
+def _whisper_model(model_size: str):
     try:
         import torch  # optional; loads CUDA DLLs before faster-whisper
     except ImportError:
@@ -65,7 +73,16 @@ def transcribe_words(audio_path: Path, model_size: str = "small") -> list[dict]:
 
     device = "cuda" if torch is not None and torch.cuda.is_available() else "cpu"
     compute = "float16" if device == "cuda" else "int8"
-    model = WhisperModel(model_size, device=device, compute_type=compute)
+    key = (model_size, device, compute)
+    model = _WHISPER_MODELS.get(key)
+    if model is None:
+        model = WhisperModel(model_size, device=device, compute_type=compute)
+        _WHISPER_MODELS[key] = model
+    return model
+
+
+def transcribe_words(audio_path: Path, model_size: str = "small") -> list[dict]:
+    model = _whisper_model(model_size)
     # Decode with ffmpeg so transcription does not depend on the installed PyAV version.
     pcm = subprocess.run(
         [find_ffmpeg(), "-loglevel", "error", "-i", str(audio_path), "-f", "f32le", "-ac", "1", "-ar", "16000", "pipe:1"],
@@ -83,9 +100,6 @@ def transcribe_words(audio_path: Path, model_size: str = "small") -> list[dict]:
                     "end": round(float(word.end), 3),
                 }
             )
-    del model
-    if device == "cuda":
-        torch.cuda.empty_cache()
     return words
 
 
